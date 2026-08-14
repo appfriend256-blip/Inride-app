@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ride Sharing Application</title>
+
+    <!-- Firebase Realtime Engine SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-storage.js"></script>
+
+    <style>
+        /* ==========================================
+           1. COLOR PALETTE (Blue, Yellow, Pink Theme)
+           ========================================== */
+        :root {
+            --primary-blue: #0066ff;      /* নীল রঙ - Navbar & Headers */
+            --accent-yellow: #ffd700;    /* হলুদ রঙ - Category Cards */
+            --action-pink: #ff1493;      /* গোলাপি রঙ - Action/Booking Buttons */
+            --action-pink-hover: #d1006f;/* Hover Pink */
+            --bg-light: #f4f7fe;         /* Background */
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-light);
+            color: #333;
+        }
+
+        /* Top Header - Blue Theme */
+        .header-navbar {
+            background-color: var(--primary-blue);
+            color: #ffffff;
+            padding: 15px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .header-navbar .app-logo {
+            height: 40px;
+            width: auto;
+            object-fit: contain;
+            background-color: #ffffff;
+            padding: 2px 6px;
+            border-radius: 6px;
+        }
+
+        /* Container Section */
+        .main-container {
+            padding: 20px;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .section-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 12px;
+            color: #222;
+        }
+
+        /* Instant Vehicle Category Section - Yellow Theme */
+        .category-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+            gap: 12px;
+            margin-bottom: 25px;
+        }
+
+        .category-card {
+            background-color: var(--accent-yellow);
+            border: 2px solid #e6c200;
+            border-radius: 12px;
+            padding: 12px 8px;
+            text-align: center;
+            cursor: pointer;
+            transition: transform 0.15s ease, border 0.15s ease;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+
+        .category-card:active {
+            transform: scale(0.95);
+        }
+
+        .category-card.selected {
+            border: 3px solid var(--primary-blue);
+            box-shadow: 0 0 10px rgba(0, 102, 255, 0.4);
+        }
+
+        .category-card img {
+            width: 48px;
+            height: 48px;
+            object-fit: contain;
+            margin-bottom: 6px;
+        }
+
+        .category-card p {
+            font-size: 13px;
+            font-weight: bold;
+            color: #111;
+        }
+
+        /* Booking Button - Pink Theme */
+        .btn-pink-booking {
+            background-color: var(--action-pink);
+            color: #ffffff;
+            border: none;
+            border-radius: 30px;
+            padding: 14px 28px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            width: 100%;
+            box-shadow: 0 4px 12px rgba(255, 20, 147, 0.3);
+            transition: background-color 0.2s ease, transform 0.1s ease;
+        }
+
+        .btn-pink-booking:hover {
+            background-color: var(--action-pink-hover);
+        }
+
+        .btn-pink-booking:active {
+            transform: scale(0.98);
+        }
+
+        /* Admin Panel Card */
+        .admin-card {
+            background: #ffffff;
+            padding: 20px;
+            border-radius: 12px;
+            margin-top: 30px;
+            border: 1px solid #e0e0e0;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+
+        .file-input-wrapper {
+            margin: 15px 0;
+        }
+
+        .file-input-wrapper input[type="file"] {
+            width: 100%;
+            padding: 8px;
+            background: #f8f9fa;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. HEADER NAVBAR (BLUE) -->
+    <header class="header-navbar">
+        <img id="appDynamicLogo" class="app-logo" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 24 24'><text x='0' y='18' font-size='12'>LOGO</text></svg>" alt="App Logo">
+        <h3>Ride Sharing</h3>
+    </header>
+
+    <div class="main-container">
+        
+        <!-- 2. CUSTOMER PAGE: VEHICLE CATEGORY LIST (YELLOW) -->
+        <section>
+            <div class="section-title">Select Vehicle Category</div>
+            
+            <!-- Real-time dynamic category rendering container -->
+            <div id="categoryContainer" class="category-grid">
+                <p style="font-size: 13px; color: #666;">Loading instant categories...</p>
+            </div>
+        </section>
+
+        <!-- 3. BOOKING ACTION (PINK) -->
+        <section>
+            <button class="btn-pink-booking" onclick="processBooking()">Book Ride Now</button>
+        </section>
+
+        <!-- 4. ADMIN PANEL: PHOTO FILE UPLOAD SYSTEM -->
+        <section class="admin-card">
+            <div class="section-title">Admin Panel - Upload Logo Photo</div>
+            <p style="font-size: 12px; color: #666; margin-bottom: 10px;">
+                Select image file from your device. It will automatically upload and sync the logo instantly across all customer devices.
+            </p>
+
+            <div class="file-input-wrapper">
+                <input type="file" id="logoFileInput" accept="image/*">
+            </div>
+
+            <button class="btn-pink-booking" style="padding: 10px 20px; font-size: 14px;" onclick="uploadLogoImage()">
+                Upload New Logo
+            </button>
+        </section>
+
+    </div>
+
+    <!-- ==========================================
+       REAL-TIME JAVASCRIPT ENGINE
+       ========================================== -->
+    <script>
+        // FIREBASE CONFIGURATION
+        // (Replace with your actual Firebase Credentials)
+        const firebaseConfig = {
+            apiKey: "YOUR_API_KEY",
+            authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+            databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
+            projectId: "YOUR_PROJECT_ID",
+            storageBucket: "YOUR_PROJECT_ID.appspot.com",
+            messagingSenderId: "YOUR_SENDER_ID",
+            appId: "YOUR_APP_ID"
+        };
+
+        // Initialize Firebase safely
+        if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+        }
+
+        const db = firebase.database();
+        const storage = firebase.storage();
+
+        let selectedCategoryId = null;
+
+        // REAL-TIME CATEGORY SYNC ENGINE (INSTANT LOAD)
+        function listenToVehicleCategories() {
+            const categoryRef = db.ref('vehicle_categories');
+
+            // Listen for data in real-time
+            categoryRef.on('value', (snapshot) => {
+                const categories = snapshot.val();
+                const container = document.getElementById('categoryContainer');
+                container.innerHTML = ''; // Clear existing items
+
+                if (!categories) {
+                    container.innerHTML = '<p style="font-size:13px; color:#888;">No categories found.</p>';
+                    return;
+                }
+
+                // Render categories dynamically without page reload
+                Object.keys(categories).forEach((id) => {
+                    const category = categories[id];
+
+                    const card = document.createElement('div');
+                    card.className = 'category-card';
+                    card.id = `cat-${id}`;
+                    card.onclick = () => selectCategory(id);
+
+                    card.innerHTML = `
+                        <img src="${category.iconUrl || 'https://via.placeholder.com/50'}" alt="${category.name}">
+                        <p>${category.name}</p>
+                    `;
+
+                    container.appendChild(card);
+                });
+            }, (error) => {
+                console.error("Realtime sync failed:", error);
+            });
+        }
+
+        // Category selection function
+        function selectCategory(id) {
+            selectedCategoryId = id;
+
+            document.querySelectorAll('.category-card').forEach(card => {
+                card.classList.remove('selected');
+            });
+
+            const selectedCard = document.getElementById(`cat-${id}`);
+            if (selectedCard) {
+                selectedCard.classList.add('selected');
+            }
+        }
+
+        // Booking Trigger
+        function processBooking() {
+            if (!selectedCategoryId) {
+                alert("Please select a vehicle category first!");
+                return;
+            }
+            alert("Vehicle selected successfully! Proceeding to booking...");
+        }
+
+        // REAL-TIME LOGO SYNC ENGINE
+        function listenToAppLogo() {
+            db.ref('settings/app_logo_url').on('value', (snapshot) => {
+                const logoUrl = snapshot.val();
+                if (logoUrl) {
+                    document.getElementById('appDynamicLogo').src = logoUrl;
+                }
+            });
+        }
+
+        // DIRECT PHOTO FILE UPLOAD (ADMIN)
+        function uploadLogoImage() {
+            const fileInput = document.getElementById('logoFileInput');
+            const file = fileInput.files[0];
+
+            if (!file) {
+                alert("Please choose a photo file first.");
+                return;
+            }
+
+            // Upload photo file directly to Firebase Storage
+            const storageRef = storage.ref('app_assets/logo_' + Date.now());
+            const uploadTask = storageRef.put(file);
+
+            uploadTask.on('state_changed', 
+                (snapshot) => {
+                    // Upload progress logic can go here
+                }, 
+                (error) => {
+                    alert("Upload failed: " + error.message);
+                }, 
+                () => {
+                    // Get public URL and save it to Realtime DB
+                    uploadTask.snapshot.ref.getDownloadURL().then((downloadURL) => {
+                        db.ref('settings/app_logo_url').set(downloadURL)
+                            .then(() => {
+                                alert("Logo photo uploaded and updated instantly across all devices!");
+                                fileInput.value = ''; // Reset input
+                            });
+                    });
+                }
+            );
+        }
+
+        // Initialize listeners on DOM load
+        window.addEventListener('DOMContentLoaded', () => {
+            listenToVehicleCategories();
+            listenToAppLogo();
+        });
+    </script>
+</body>
+</html>
